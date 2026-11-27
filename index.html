@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LumineOne 客戶 QA</title>
+<style>
+:root{
+  --amber:#f5a623; --amber-l:#fbbf24; --amber-d:#d97706; --on-amber:#422006;
+  --ink:#111827; --grey:#4b5563; --grey-2:#6b7280; --line:#e6e8ec; --bg2:#f7f8fa;
+  --green:#047857;
+  --sans:"Microsoft JhengHei","PingFang TC","Noto Sans TC",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --num:"Cascadia Code",Consolas,ui-monospace,"SF Mono",Menlo,monospace;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:#eceef2;font-family:var(--sans);overflow:hidden;-webkit-font-smoothing:antialiased}
+
+#view{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+#canvas{position:relative;width:1280px;height:720px;flex:none;transform-origin:center;
+  background:#fff;overflow:hidden;box-shadow:0 30px 80px -40px rgba(16,24,40,.35)}
+
+.pg{position:absolute;inset:0;opacity:0;visibility:hidden;transform:translateX(26px);
+  transition:opacity .42s ease,transform .42s cubic-bezier(.2,.7,.3,1),visibility 0s .42s;
+  background:linear-gradient(180deg,#fffaf1 0%,#fff 46%)}
+.pg.prev{transform:translateX(-26px)}
+.pg.on{opacity:1;visibility:visible;transform:none;transition-delay:0s}
+.pg::before{content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(620px 380px at 0% -10%,rgba(245,166,35,.16),transparent 62%),
+    radial-gradient(520px 340px at 100% 0%,rgba(255,138,61,.08),transparent 60%)}
+
+[data-a]{opacity:0;transform:translateY(12px);
+  transition:opacity .5s cubic-bezier(.2,.7,.3,1),transform .5s cubic-bezier(.2,.7,.3,1);
+  transition-delay:calc(var(--d,0s) + .12s)}
+[data-a="pop"]{transform:scale(.95)}
+.pg.on [data-a]{opacity:1;transform:none}
+
+/* 頁首 */
+.pg-hd{position:absolute;left:0;right:0;top:40px;text-align:center;padding:0 80px}
+.pg-kick{margin:0;font-size:13px;font-weight:800;letter-spacing:.16em;color:var(--amber-d)}
+.pg-h2{margin:8px 0 0;font-size:34px;font-weight:800;letter-spacing:-.022em;line-height:1.25;color:var(--ink)}
+.pg-lede{margin:10px 0 0;font-size:17px;color:var(--grey);line-height:1.6}
+.body{position:absolute;left:80px;right:80px;top:188px;bottom:64px}
+
+/* 卡片 */
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;
+  box-shadow:0 20px 50px -26px rgba(16,24,40,.28),0 3px 10px -4px rgba(16,24,40,.06)}
+.bul{list-style:none;padding:0;margin:0;display:grid;gap:14px}
+.bul li{position:relative;padding-left:22px;font-size:16px;color:var(--grey);line-height:1.6}
+.bul li::before{content:"";position:absolute;left:0;top:.56em;width:8px;height:8px;
+  background:var(--amber);box-shadow:0 0 0 3px rgba(245,166,35,.18)}
+.bul b{color:var(--ink);font-weight:700}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;letter-spacing:.08em;
+  color:var(--amber-d);border:1px solid rgba(245,166,35,.45);background:rgba(245,166,35,.08);
+  border-radius:999px;padding:4px 12px}
+.label{font-size:12px;font-weight:800;letter-spacing:.14em;color:var(--grey-2)}
+.check{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;
+  background:rgba(4,120,87,.1);color:var(--green);font-size:13px;font-weight:800;flex:none}
+.idx{font-family:var(--num);font-size:12px;font-weight:700;color:var(--amber-d)}
+
+/* P1 對比 */
+.p1{display:grid;grid-template-columns:400px 1fr;gap:36px;height:100%}
+.vs{display:grid;grid-template-columns:200px 1fr;gap:16px;height:100%}
+.vs-o{padding:22px;display:flex;flex-direction:column;background:var(--bg2);box-shadow:none}
+.vs-o .nm{font-size:20px;font-weight:800;color:var(--grey-2);margin-top:8px}
+.vs-o .box{margin-top:auto;border:1px dashed #cbd2db;border-radius:12px;padding:18px 14px;
+  text-align:center;font-size:14px;color:var(--grey-2);line-height:1.6}
+.vs-l{padding:22px 24px;display:flex;flex-direction:column;border-color:rgba(245,166,35,.5);
+  box-shadow:0 24px 56px -26px rgba(16,24,40,.3),0 0 80px -34px rgba(245,166,35,.5)}
+.vs-l .nm{font-size:20px;font-weight:800;color:var(--ink);margin-top:8px}
+.tiles{margin-top:16px;display:grid;grid-template-columns:1fr 1fr;gap:12px;flex:1}
+.tile{border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:6px;
+  background:linear-gradient(180deg,#fffdf8,#fff)}
+.tile .t{font-size:17px;font-weight:800;color:var(--ink)}
+.tile .s{font-size:13px;color:var(--grey-2);line-height:1.5}
+.tile .ic{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;
+  background:linear-gradient(150deg,var(--amber-l),var(--amber-d));color:#fff;font-size:17px;font-weight:800}
+.punch{margin-top:22px;padding:16px 18px;border-left:4px solid var(--amber);background:#fff7e8;border-radius:0 10px 10px 0;
+  font-size:16px;font-weight:700;color:var(--ink);line-height:1.6}
+
+/* P2 情境 */
+.scn{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+.scn .card{padding:24px 22px;display:flex;flex-direction:column;gap:10px;min-height:212px}
+.scn .ic{width:46px;height:46px;border-radius:12px;display:grid;place-items:center;font-size:22px;
+  background:rgba(245,166,35,.12);color:var(--amber-d)}
+.scn .t{font-size:19px;font-weight:800;color:var(--ink);margin-top:6px}
+.scn .s{font-size:14px;color:var(--grey-2);line-height:1.6}
+.scn .ok{margin-top:auto;display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700;color:var(--green)}
+.quote{margin-top:30px;display:flex;align-items:center;gap:22px;padding:24px 30px;border-radius:16px;
+  background:linear-gradient(120deg,#fff4dc,#fffaf1);border:1px solid rgba(245,166,35,.35)}
+.quote .qm{font-size:64px;line-height:.6;font-weight:800;color:var(--amber);font-family:Georgia,serif;height:30px}
+.quote p{margin:0;font-size:21px;font-weight:700;color:var(--ink);line-height:1.55}
+.quote small{display:block;margin-top:4px;font-size:14px;font-weight:400;color:var(--grey)}
+
+/* P3 QA 卡 */
+.qa{display:grid;grid-template-columns:repeat(6,1fr);grid-template-rows:200px 1fr;gap:18px;height:100%}
+.qa .card{padding:22px 24px !important;gap:14px !important}
+.qa .q{font-size:17px !important}
+.qa .bul li{font-size:15.5px !important}
+.qa .card:nth-child(3) .split{grid-template-columns:1fr}
+.qa .card:nth-child(2) .bul{grid-template-columns:1fr 1fr;column-gap:20px}
+.tag{font-size:15px !important;padding:8px 12px !important}
+.qa .card{padding:18px 20px;display:flex;flex-direction:column;gap:10px}
+.qa .card:nth-child(-n+2){grid-column:span 3}
+.qa .card:nth-child(n+3){grid-column:span 2}
+.qa .q{display:flex;gap:10px;align-items:flex-start;font-size:15.5px;font-weight:800;color:var(--ink);line-height:1.45}
+.qa .q .idx{flex:none;margin-top:3px;padding:1px 7px;border-radius:6px;background:rgba(245,166,35,.12)}
+.qa .bul{gap:6px;padding-left:2px}
+.qa .bul li{font-size:14px;line-height:1.5}
+.qa .split{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.qa .opt{border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13.5px;color:var(--grey);line-height:1.5}
+.qa .opt b{display:block;color:var(--ink);font-size:14px;margin-bottom:2px}
+.qa .opt.hi{border-color:rgba(245,166,35,.55);background:#fffaf0}
+.tags{display:flex;flex-wrap:wrap;gap:8px}
+.tag{font-size:13.5px;font-weight:700;color:var(--ink);background:var(--bg2);border:1px solid var(--line);
+  border-radius:8px;padding:6px 10px;display:flex;align-items:center;gap:6px}
+.tag i{font-style:normal;color:var(--green)}
+
+/* P4 語音 */
+.p4{display:grid;grid-template-columns:1fr 440px;gap:32px;height:100%}
+.caps{padding:10px 26px;display:flex;flex-direction:column;justify-content:space-around}
+.cap{display:flex;align-items:center;gap:16px;padding:15px 0;flex:1;border-bottom:1px solid var(--line)}
+.cap:last-child{border-bottom:0}
+.cap .t{flex:1;font-size:17px;font-weight:700;color:var(--ink)}
+.cap .t small{display:block;font-size:13px;font-weight:400;color:var(--grey-2);margin-top:2px}
+.yes{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:800;color:var(--green)}
+.demo{padding:22px 24px;display:flex;flex-direction:column;gap:14px;
+  border-color:rgba(245,166,35,.5);box-shadow:0 24px 56px -26px rgba(16,24,40,.3),0 0 80px -34px rgba(245,166,35,.5)}
+.step{display:flex;gap:12px;align-items:center}
+.step .n{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;flex:none;
+  background:linear-gradient(150deg,var(--amber-l),var(--amber-d));color:#fff;font-family:var(--num);font-size:13px;font-weight:700}
+.step .t{font-size:16px;font-weight:700;color:var(--ink)}
+.dict{border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-top:2px}
+.dict .row{display:grid;grid-template-columns:1fr 1fr;font-size:14px}
+.dict .row>div{padding:9px 14px;border-bottom:1px solid var(--line)}
+.dict .row:last-child>div{border-bottom:0}
+.dict .hd{background:var(--bg2);font-size:12px;font-weight:800;letter-spacing:.1em;color:var(--grey-2)}
+.dict .w{font-family:var(--num);font-weight:700;color:var(--ink)}
+.dict .r{color:var(--grey)}
+
+/* P5 試用與導入 */
+.p5{display:grid;grid-template-columns:400px 1fr;gap:24px;height:100%}
+.p5{grid-template-rows:minmax(0,1fr)}
+.p5-l{display:grid;grid-template-rows:auto auto 1fr;gap:14px;min-height:0}
+.p5-l .card{padding:16px 20px;display:flex;flex-direction:column;justify-content:center;gap:10px}
+.p5-l .q{display:flex;gap:10px;align-items:center;font-size:16px;font-weight:800;color:var(--ink)}
+.p5-l .q .idx{padding:1px 7px;border-radius:6px;background:rgba(245,166,35,.12)}
+.p5-l .bul{gap:5px}.p5-l .bul li{font-size:14.5px;line-height:1.5}
+.poc{padding:20px 24px;display:flex;flex-direction:column;gap:14px;
+  border-color:rgba(245,166,35,.5);box-shadow:0 24px 56px -26px rgba(16,24,40,.3),0 0 80px -34px rgba(245,166,35,.5)}
+.poc h3{margin:0;font-size:18px;font-weight:800;color:var(--ink)}
+.way{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.way div{border:1px solid var(--line);border-radius:10px;padding:14px 16px;font-size:15px;font-weight:700;color:var(--ink);
+  display:flex;align-items:center;gap:10px;background:var(--bg2)}
+.kpi{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.kpi div{border:1px solid var(--line);border-radius:10px;padding:20px 16px;font-size:16px;font-weight:700;color:var(--ink);
+  display:flex;align-items:center;gap:10px;background:linear-gradient(180deg,#fffdf8,#fff)}
+.kpi .idx{font-size:12px;align-self:flex-start;margin-top:3px}
+.kpi div{align-items:flex-start !important;padding:12px 14px !important}
+.kpi b{display:block;font-size:16px;font-weight:800;color:var(--ink)}
+.kpi em{display:block;font-style:normal;font-size:13px;font-weight:400;color:var(--grey-2);line-height:1.5;margin-top:3px}
+.flow{margin-top:auto;display:flex;align-items:center;gap:10px;padding:14px 16px;border-radius:12px;
+  background:linear-gradient(120deg,#fff4dc,#fffaf1);border:1px solid rgba(245,166,35,.35)}
+.flow .st{font-size:16px;font-weight:800;color:var(--on-amber);background:linear-gradient(150deg,var(--amber-l),var(--amber-d));
+  border-radius:999px;padding:7px 18px;color:#fff}
+.flow .ar{color:var(--amber-d);font-weight:800}
+.flow .tx{margin-left:auto;font-size:14px;color:var(--grey);line-height:1.5;text-align:right}
+
+/* 頁腳 */
+.pg-foot{position:absolute;left:28px;bottom:14px;display:flex;align-items:center;gap:8px;
+  font-size:11.5px;font-weight:700;color:#9ca3af}
+.pg-foot i{width:9px;height:9px;background:var(--amber);display:block}
+.pg-no{position:absolute;right:28px;bottom:14px;font-family:var(--num);font-size:11.5px;color:#c3c8d0}
+
+/* 控制列 */
+#bar{position:fixed;left:0;top:0;height:3px;width:100%;z-index:5}
+#bar i{display:block;height:100%;width:0;background:var(--amber);transition:width .35s}
+#hud{position:fixed;right:16px;bottom:14px;z-index:5;display:flex;gap:6px;align-items:center;opacity:0;transition:opacity .25s}
+body:hover #hud{opacity:1}
+@media (hover:none){#hud{opacity:1}}
+#canvas{cursor:pointer}
+#hud button{font:700 13px var(--sans);color:var(--ink);background:#fff;border:1px solid var(--line);
+  border-radius:8px;width:34px;height:30px;cursor:pointer}
+#counter{font-family:var(--num);font-size:12px;color:var(--grey-2);padding:0 6px}
+#notes{position:fixed;left:16px;right:16px;bottom:56px;z-index:6;display:none;max-width:900px;margin:0 auto;
+  background:rgba(17,24,39,.92);color:#f3f4f6;font-size:15px;line-height:1.7;padding:14px 18px;border-radius:12px}
+#notes.show{display:block}
+
+@media (prefers-reduced-motion:reduce){
+  .pg,[data-a]{transition-duration:.001s !important}
+}
+</style>
+</head>
+<body>
+<div id="bar"><i></i></div>
+<div id="view"><div id="canvas">
+
+<!-- ============ 1. 與 Ovideo 差異 ============ -->
+<section class="pg on">
+  <header class="pg-hd">
+    <p class="pg-kick" data-a>Q1 ・ 與 OVIDEO 的主要差異</p>
+    <h2 class="pg-h2" data-a style="--d:.06s">不只生成影片，而是完整的內容生產流程</h2>
+    <p class="pg-lede" data-a style="--d:.12s">兩者同為 AI 影音生成平台；我們實際評估過 Ovideo，差異在應用廣度與修改彈性。</p>
+  </header>
+  <div class="body">
+    <div class="p1">
+      <div>
+        <ul class="bul" data-a style="--d:.18s">
+          <li>核心定位相近，皆為 <b>AI 影音生成平台</b></li>
+          <li>團隊曾<b>實際評估</b>過 Ovideo 功能</li>
+          <li>依 2026/10 研究結果，Lumine One <b>已涵蓋 Ovideo 主要功能</b></li>
+          <li>在<b>生成效果</b>與<b>後續修改</b>上具備更多彈性</li>
+        </ul>
+        <div class="punch" data-a style="--d:.28s">企業導入看的不只是「能不能生成」，<br>而是從產出、修改到交付的完整流程。</div>
+      </div>
+      <div class="vs">
+        <div class="card vs-o" data-a="pop" style="--d:.22s">
+          <span class="label">OVIDEO</span>
+          <div class="nm">聚焦影音生成</div>
+          <div class="box">有限的<br>影音生成模式</div>
+        </div>
+        <div class="card vs-l" data-a="pop" style="--d:.3s">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <span class="label" style="color:var(--amber-d)">LUMINE ONE</span>
+            <span class="chip">▶ 現場 Demo</span>
+          </div>
+          <div class="nm">多種企業應用場景</div>
+          <div class="tiles">
+            <div class="tile"><span class="ic">1</span><span class="t">AI 專案</span><span class="s">對話規劃分鏡，逐段生成、自動拼接</span></div>
+            <div class="tile"><span class="ic">2</span><span class="t">行銷片工廠</span><span class="s">一張商品照，批量產出多風格帶貨片</span></div>
+            <div class="tile"><span class="ic">3</span><span class="t">AI 音樂生成</span><span class="s">為影片量身生成配樂</span></div>
+            <div class="tile"><span class="ic">4</span><span class="t">AI 簡報講解</span><span class="s">上傳簡報，轉成有旁白的講解片</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="pg-foot"><i></i>LumineOne Studio ・ 客戶 QA</div>
+  <div class="pg-no">01 / 05</div>
+</section>
+
+<!-- ============ 2. 適用情境 ============ -->
+<section class="pg">
+  <header class="pg-hd">
+    <p class="pg-kick" data-a>Q2 ・ 適用情境</p>
+    <h2 class="pg-h2" data-a style="--d:.06s">有影音內容需求，就適用</h2>
+    <p class="pg-lede" data-a style="--d:.12s">以下情境皆可透過平台快速完成製作。</p>
+  </header>
+  <div class="body">
+    <div class="scn">
+      <div class="card" data-a="pop" style="--d:.18s">
+        <span class="ic">◆</span><span class="t">品牌行銷影片</span>
+        <span class="s">形象片、活動宣傳、品牌故事</span>
+        <span class="ok"><span class="check">✓</span>適用</span>
+      </div>
+      <div class="card" data-a="pop" style="--d:.24s">
+        <span class="ic">▣</span><span class="t">電商商品影片</span>
+        <span class="s">商品展示、賣點介紹、帶貨短片</span>
+        <span class="ok"><span class="check">✓</span>適用</span>
+      </div>
+      <div class="card" data-a="pop" style="--d:.30s">
+        <span class="ic">▶</span><span class="t">社群短影音</span>
+        <span class="s">直式短片、限動、Reels</span>
+        <span class="ok"><span class="check">✓</span>適用</span>
+      </div>
+      <div class="card" data-a="pop" style="--d:.36s">
+        <span class="ic">✎</span><span class="t">教育訓練／簡報型影片</span>
+        <span class="s">內訓教材、產品說明、簡報講解</span>
+        <span class="ok"><span class="check">✓</span>適用</span>
+      </div>
+    </div>
+    <div class="quote" data-a style="--d:.44s">
+      <span class="qm">“</span>
+      <p>不需要先花時間討論適不適合，<br>挑選一個真實需求，直接製作一支影片最快。
+        <small>建議以真實需求開始製作與驗證。</small></p>
+    </div>
+  </div>
+  <div class="pg-foot"><i></i>LumineOne Studio ・ 客戶 QA</div>
+  <div class="pg-no">02 / 05</div>
+</section>
+
+<!-- ============ 3. 實際操作與生成效果 ============ -->
+<section class="pg">
+  <header class="pg-hd">
+    <p class="pg-kick" data-a>Q3 ・ 實際操作與生成效果</p>
+    <h2 class="pg-h2" data-a style="--d:.06s">好的參考素材 + 好的 Prompt ＝ 穩定的成果</h2>
+    <p class="pg-lede" data-a style="--d:.12s">平台的價值，在於降低 Prompt 撰寫門檻、提高生成成功率。</p>
+  </header>
+  <div class="body" style="top:176px;bottom:60px">
+    <div class="qa">
+      <div class="card" data-a="pop" style="--d:.18s">
+        <div class="q"><span class="idx">01</span>只能用內建人物嗎？支援自建 Avatar／企業專屬角色？</div>
+        <div class="tags">
+          <span class="tag"><i>✓</i>平台角色</span>
+          <span class="tag"><i>✓</i>AI 生成角色</span>
+          <span class="tag"><i>✓</i>上傳圖片建立</span>
+          <span class="tag"><i>✓</i>企業專屬角色</span>
+        </div>
+      </div>
+      <div class="card" data-a="pop" style="--d:.24s">
+        <div class="q"><span class="idx">02</span>如何降低商品變形、失真？</div>
+        <ul class="bul">
+          <li>增加商品參考圖</li>
+          <li>提供高品質素材</li>
+          <li>使用較新的生成模型</li>
+          <li>讓模型依參考圖生成</li>
+        </ul>
+      </div>
+      <div class="card" data-a="pop" style="--d:.30s">
+        <div class="q"><span class="idx">03</span>手機／電腦螢幕畫面當素材，能維持版面一致嗎？</div>
+        <div class="split">
+          <div class="opt hi"><b>要求完全一致</b>建議使用 AI 簡報講解</div>
+          <div class="opt"><b>大致相似即可</b>參考圖 + Prompt 生成</div>
+        </div>
+      </div>
+      <div class="card" data-a="pop" style="--d:.36s">
+        <div class="q"><span class="idx">04</span>圖生影、文生影的穩定度與控制？</div>
+        <ul class="bul">
+          <li>以 Prompt 與參考素材控制</li>
+          <li>高品質 Prompt 與素材提升品質</li>
+          <li>平台降低 Prompt 門檻、提高成功率</li>
+        </ul>
+      </div>
+      <div class="card" data-a="pop" style="--d:.42s">
+        <div class="q"><span class="idx">05</span>能用品牌素材庫或既有圖片產出影片？</div>
+        <ul class="bul">
+          <li>支援品牌素材導入</li>
+          <li>既有圖片可作參考素材</li>
+          <li>模型會重新生成畫面</li>
+          <li>以 Prompt 強化品牌一致性</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="pg-foot"><i></i>LumineOne Studio ・ 客戶 QA</div>
+  <div class="pg-no">03 / 05</div>
+</section>
+
+<!-- ============ 4. 語音與配音 ============ -->
+<section class="pg">
+  <header class="pg-hd">
+    <p class="pg-kick" data-a>Q4 ・ 語音與配音能力</p>
+    <h2 class="pg-h2" data-a style="--d:.06s">五個問題，答案都是「是」</h2>
+    <p class="pg-lede" data-a style="--d:.12s">從台灣口音、台語到品牌專有名詞的發音，都能掌握。</p>
+  </header>
+  <div class="body">
+    <div class="p4">
+      <div class="card caps" data-a="pop" style="--d:.18s">
+        <div class="cap"><div class="t">台灣口音、自然的繁體中文語音<small>貼近在地聽感的旁白</small></div><span class="yes"><span class="check">✓</span>是</span></div>
+        <div class="cap"><div class="t">台語配音<small>在地化內容同樣適用</small></div><span class="yes"><span class="check">✓</span>是</span></div>
+        <div class="cap"><div class="t">語音克隆（Voice Clone）<small>以指定聲音產生配音</small></div><span class="yes"><span class="check">✓</span>是</span></div>
+        <div class="cap"><div class="t">控制情緒、語氣、語速與重音<small>同一段文字，可調整表現方式</small></div><span class="yes"><span class="check">✓</span>是</span></div>
+        <div class="cap"><div class="t">特殊詞彙自訂發音規則<small>品牌名、英文縮寫唸對</small></div><span class="yes"><span class="check">✓</span>是</span></div>
+      </div>
+      <div class="card demo" data-a="pop" style="--d:.28s">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <span class="label" style="color:var(--amber-d)">現場 DEMO</span>
+          <span class="chip">▶ 三步驟</span>
+        </div>
+        <div class="step"><span class="n">1</span><span class="t">角色庫聲音</span></div>
+        <div class="step"><span class="n">2</span><span class="t">Voice Clone</span></div>
+        <div class="step"><span class="n">3</span><span class="t">發音表 — 自訂品牌詞唸法</span></div>
+        <div class="dict">
+          <div class="row hd"><div>詞彙</div><div>示範重點</div></div>
+          <div class="row"><div class="w">uniopen</div><div class="r">品牌名正確發音</div></div>
+          <div class="row"><div class="w">OPENPOINT</div><div class="r">大寫字不逐字母唸</div></div>
+          <div class="row"><div class="w">健康 ACE</div><div class="r">中英混用詞</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="pg-foot"><i></i>LumineOne Studio ・ 客戶 QA</div>
+  <div class="pg-no">04 / 05</div>
+</section>
+
+<!-- ============ 5. 試用與導入方式 ============ -->
+<section class="pg">
+  <header class="pg-hd">
+    <p class="pg-kick" data-a>Q5 ・ 試用與導入方式</p>
+    <h2 class="pg-h2" data-a style="--d:.06s">用一支真實的短影音，驗證是否適合導入</h2>
+    <p class="pg-lede" data-a style="--d:.12s">提供測試帳號與點數額度，功能全開，由實際使用者直接操作。</p>
+  </header>
+  <div class="body" style="top:176px;bottom:56px">
+    <div class="p5">
+      <div class="p5-l">
+        <div class="card" data-a="pop" style="--d:.18s">
+          <div class="q"><span class="idx">01</span>可以提供測試帳號嗎？</div>
+          <ul class="bul"><li>提供測試帳號，<b>可建立多組</b></li><li>實際使用者可直接操作驗證</li></ul>
+        </div>
+        <div class="card" data-a="pop" style="--d:.24s">
+          <div class="q"><span class="idx">02</span>試用期間與功能限制？</div>
+          <ul class="bul"><li><b>功能本身不受限</b>，主要限制為 AI 點數額度</li><li>生圖、生影片、AI 配音會消耗點數</li></ul>
+        </div>
+        <div class="card" data-a="pop" style="--d:.30s">
+          <div class="q"><span class="idx">03</span>有企業導入案例嗎？</div>
+          <ul class="bul">
+            <li>營業訓練Team的教育訓練</li>
+            <li>千禧之愛基金會</li>
+            <li>多家企業已買基礎點數試用中</li>
+            <li>電線電纜事業，將2027定為該公司的AI元年</li>
+          </ul>
+        </div>
+      </div>
+      <div class="card poc" data-a="pop" style="--d:.36s">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <span class="label" style="color:var(--amber-d)">04 ・ POC 建議</span>
+        </div>
+        <h3>驗證方式</h3>
+        <div class="way"><div><span class="check">✓</span>選擇真實業務情境</div><div><span class="check">✓</span>選擇真實短影音主題</div></div>
+        <h3>體驗重點 <small style="font-size:13px;font-weight:700;color:var(--grey-2)">— 一起確認這六件事</small></h3>
+        <div class="kpi">
+          <div><span class="idx">01</span><span><b>做得出來</b><em>真實題目產出一支可用的短影音</em></span></div>
+          <div><span class="idx">02</span><span><b>改得動</b><em>不滿意的段落局部修改，不必整支重來</em></span></div>
+          <div><span class="idx">03</span><span><b>上得了手</b><em>非影音背景同仁，簡短教學即可操作</em></span></div>
+          <div><span class="idx">04</span><span><b>省時間</b><em>比既有製作方式更快完成</em></span></div>
+          <div><span class="idx">05</span><span><b>做得多</b><em>同一素材延伸多種版本與尺寸</em></span></div>
+          <div><span class="idx">06</span><span><b>算得清</b><em>生成前即知點數，費用可預估</em></span></div>
+        </div>
+        <div class="flow">
+          <span class="st">生成</span><span class="ar">→</span><span class="st">修改</span><span class="ar">→</span><span class="st">重生</span>
+          <span class="tx">走完一輪，<br>即可規劃正式導入的點數方案</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="pg-foot"><i></i>LumineOne Studio ・ 客戶 QA</div>
+  <div class="pg-no">05 / 05</div>
+</section>
+
+</div></div>
+
+<div id="hud">
+  <button data-go="-1" aria-label="上一頁">←</button>
+  <span id="counter"></span>
+  <button data-go="1" aria-label="下一頁">→</button>
+  <button id="btn-full" aria-label="全螢幕">⛶</button>
+</div>
+
+<script>
+(function(){
+  const canvas = document.getElementById('canvas');
+  const pages = [...document.querySelectorAll('.pg')];
+  const bar = document.querySelector('#bar i');
+  const counter = document.getElementById('counter');
+  let i = 0;
+  function fit(){
+    const s = Math.min(innerWidth/1280, innerHeight/720);
+    canvas.style.transform = 'scale(' + s + ')';
+  }
+  function show(n){
+    i = Math.max(0, Math.min(pages.length-1, n));
+    pages.forEach((p,k)=>{ p.classList.toggle('on', k===i); p.classList.toggle('prev', k<i); });
+    bar.style.width = ((i+1)/pages.length*100) + '%';
+    counter.textContent = (i+1) + ' / ' + pages.length;
+    try{ history.replaceState(null,'','#p'+(i+1)); }catch(e){}
+  }
+  addEventListener('resize', fit);
+  addEventListener('keydown', e=>{
+    if (['ArrowRight','PageDown',' ','Enter'].includes(e.key)) { e.preventDefault(); show(i+1); }
+    else if (['ArrowLeft','PageUp','Backspace'].includes(e.key)) { e.preventDefault(); show(i-1); }
+    else if (e.key==='Home') show(0);
+    else if (e.key==='End') show(pages.length-1);
+    else if (e.key==='f' || e.key==='F') toggleFull();
+  });
+  document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>show(i+ +b.dataset.go)));
+  canvas.addEventListener('click', e=>{ const r=canvas.getBoundingClientRect(); show(i + (e.clientX < r.left + r.width/3 ? -1 : 1)); });
+  function toggleFull(){
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(()=>{});
+  }
+  document.getElementById('btn-full').onclick = toggleFull;
+  const m = location.hash.match(/^#p(\d+)$/);
+  fit(); show(m ? +m[1]-1 : 0);
+})();
+</script>
+</body>
+</html>
